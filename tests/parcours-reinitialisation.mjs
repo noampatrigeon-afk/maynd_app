@@ -19,5 +19,32 @@ ok(saved.name==='Zorg' && saved.tier==='plus' && saved.onboarded===true,'l\'éta
 w.eval("state.onboarded=false; state.questionnaireDone=false; state.tier='free'; state.name=''"); // défauts d'un rechargement
 w.loadState();
 ok(S().onboarded===true && S().questionnaireDone===true && S().tier==='plus' && S().name==='Zorg','loadState restaure l\'état sauvegardé après un rechargement');
+// 4) vrai démarrage : un état préexistant doit survivre à l'initialisation complète des scripts
+const savedAtStartup={
+  onboarded:true,
+  name:'Reprise',
+  tier:'plus',
+  objectives:[{id:'restart-objective',name:'Objectif conservé',steps:3,progress:1}],
+  questionnaireDone:true,
+  threads:[{id:'restart-thread',parts:['mia'],msgs:[],created:1,updated:1,title:''}],
+  current:'restart-thread',
+  favorites:['mia']
+};
+const restartDom=new JSDOM(html,{
+  runScripts:'dangerously',
+  pretendToBeVisual:true,
+  url:'https://maynd.fr/',
+  beforeParse(window){
+    window.localStorage.setItem('maynd.state.v7',JSON.stringify(savedAtStartup));
+    window.fetch=()=>Promise.resolve({ok:true,json:()=>Promise.resolve({content:[]})});
+    window.scrollTo=()=>{};
+  }
+});
+const restart=restartDom.window;
+await new Promise(r=>setTimeout(r,70));
+const restarted=JSON.parse(restart.localStorage.getItem('maynd.state.v7'));
+ok(restart.eval("state.name==='Reprise' && state.onboarded && state.tier==='plus'"),'le démarrage restaure les informations de la session précédente');
+ok(restarted.objectives[0].name==='Objectif conservé' && restarted.questionnaireDone,'l’initialisation ne remplace pas le parcours sauvegardé');
+ok(restart.$('onboarding').classList.contains('done'),'une session déjà commencée revient dans l’application après rechargement');
 console.log('  RESET : '+pass+' réussis, '+fail+' échoués');
 process.exit(fail?1:0);

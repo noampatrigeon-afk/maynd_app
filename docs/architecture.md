@@ -55,7 +55,11 @@ modularisation réelle.
 | `36-voix-prete.js` | Voix prête à brancher : fiches de voix, doublure du navigateur, serveur avec cache, décompte et plafond |
 | `37-consignes-v2.js` | Consignes v2, protocole de sécurité non modifiable, appel en blocs mis en cache, modèles |
 | `38-dossier-et-suivi.js` | Dossier de la personne, pas datés, consigne du tour, lecture des messages, choix en boutons, « Ton pas » |
-| `39-entree-par-conversation.js` | « Commencer » vers MIA, cap proposé dans la discussion, compte en version courte, accès rapide |
+| `39-entree-par-conversation.js` | Session anonyme, présentation puis premier objectif avant la discussion avec MIA ; rattachement du courriel, accès rapide |
+| `40-auth-supabase.js` | Connexion et création de compte Supabase ; synchronisation du parcours et de la supervision |
+| `supabase/functions/ai-chat/index.ts` | Relais serveur IA (Anthropic / DeepSeek), authentification, limites de demandes et relevé de jetons |
+| `supabase/migrations/20261020180000_ai_quota.sql` | Réservations de quota et relevé minimal des jetons, accessibles au serveur seulement |
+| `supabase/migrations/20261028160000_maynd_user_state.sql` | État de parcours et de supervision, isolé par compte avec RLS |
 
 Les feuilles de style suivent la même logique : `00-base.css` porte l'essentiel, les suivantes
 sont des passes correctives. Dans une feuille de style, c'est la **dernière règle de même
@@ -81,6 +85,36 @@ La persistance est **active depuis le 21/07/2026** : `persist()` écrit l'état 
 `loadState()` le restaure (voir CLAUDE.md, section 3). Depuis le 05/10/2026, `dossier` (mémoire de la
 personne, pas datés), `alertes`, `risque`, `signauxConversation`, `roadmapSigned` et `voixUsage`
 s'y ajoutent.
+
+La connexion Supabase est activée par mot de passe ou lien courriel dans `40-auth-supabase.js`.
+La réinitialisation utilise les courriels Supabase. Sa clé « publishable » est publique par
+conception ; aucune clé secrète ne doit être ajoutée au navigateur. L'accueil propose une session
+anonyme Supabase pour essayer sans compte. Le parcours demande le prénom puis le premier objectif
+avant d'ouvrir la discussion avec MIA. Une inscription depuis cette session rattache le courriel,
+et éventuellement le mot de passe, au même identifiant afin de conserver le fil local et le quota
+serveur. Les adresses de retour de confirmation et de réinitialisation doivent être autorisées dans Supabase.
+La déconnexion est proposée dans le profil après confirmation : elle ferme la session Supabase,
+efface l'état MAYND local de cet appareil et revient à l'accueil ; elle ne supprime pas le compte.
+À l'enregistrement du prénom, MAYND synchronise le prénom et l'année de naissance dans les
+métadonnées du compte Supabase. Une connexion à un compte existant restaure ces deux champs et
+ouvre directement l'application ; elle ne relance pas l'inscription. Les conversations restent
+locales et sont effacées à la déconnexion.
+Les appels d'IA passent par `ai-chat`, qui accepte une session Supabase active, y compris anonyme.
+Les clés fournisseurs restent dans les secrets Supabase. Le cap, l'humeur, le profil, les objectifs,
+les préférences d'accompagnants et l'ensemble des éléments de supervision (dossier, alertes, signaux,
+feuilles de route et bilans) sont synchronisés dans `maynd_user_state`, avec une ligne par compte et
+des règles RLS qui n'autorisent que son propriétaire. Les conversations, les clés d'IA et les réglages
+des accompagnants restent locaux. Appliquer les migrations Supabase avant d'activer cette
+synchronisation ; sans la table, l'application conserve les données localement et signale l'échec.
+La session anonyme donne accès à sa propre ligne mais ne permet pas de retrouver les données après
+perte de cette session ; créer ou rattacher un compte permet de les retrouver après reconnexion.
+Ces données restent sensibles : ne pas utiliser de données réelles avant validation juridique et
+hébergement adapté. Les connexions anonymes doivent être activées dans Supabase et protégées contre
+les créations automatisées avant toute bêta publique.
+
+La migration et le relais appliquent cinq réponses visibles et dix analyses différées par jour.
+Ces plafonds sont indépendants et temporaires pour la bêta ; aucun droit payant n'est accordé par le
+client tant que Stripe et la vérification serveur de l'abonnement ne sont pas branchés.
 
 ## Calibrage des accompagnants
 

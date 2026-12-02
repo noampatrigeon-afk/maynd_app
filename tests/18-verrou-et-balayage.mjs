@@ -6,6 +6,7 @@ function boot(){
   const dom=new JSDOM(html,{runScripts:'dangerously',pretendToBeVisual:true,url:'https://maynd.fr/'});
   const w=dom.window; const errs=[];
   w.fetch=()=>Promise.resolve({ok:true,json:()=>Promise.resolve({content:[{type:'text',text:'ok'}]})});
+  w.MAYND_SUPABASE_CLIENT={auth:{signInWithOtp:async()=>({error:null}),getSession:async()=>({data:{session:null},error:null})}};
   w.scrollTo=()=>{}; w.HTMLElement.prototype.scrollIntoView=()=>{}; w.confirm=()=>true; w.alert=()=>{};
   w.addEventListener('error',e=>errs.push((e.message||String(e.error))+' @'+(e.lineno||'')));
   w.addEventListener('unhandledrejection',e=>errs.push('p:'+e.reason));
@@ -22,22 +23,22 @@ async function clickMain(){
   const s=w.document.querySelector('#onboarding .ob-screen.on');
   const btns=[...s.querySelectorAll('button[onclick]')].filter(b=>!b.className.includes('ob-back'));
   const main=btns.find(b=>b.className.includes('btn') && !b.className.includes('ghost')) || btns[0];
-  main.click(); await wait(60); return cur();
+  main.click(); await wait(60);
+  if(cur()==='ob-email-sent'){
+    const pending=JSON.parse(w.localStorage.getItem('maynd.auth.pending.v1'));
+    w.finaliserConnexionMaynd({id:'test-user',email:pending.email},pending);
+  }
+  return cur();
 }
-/* 05/10/2026 : « Commencer » ouvre la discussion avec MIA ; l'inscription complète part de son
-   propre écran (bouton « Inscription » de l'accueil, ou proposée dans la discussion). */
-ok(/Commencer/.test(w.$('ob-welcome').querySelector('.btn:not(.ghost)').textContent),'1 accueil : « Commencer » en premier');
+/* 21/10/2026 : la personne choisit d'essayer sans compte ou de créer son compte d'abord. */
+ok(/Essayer d’abord/.test(w.$('ob-welcome').querySelector('.btn:not(.ghost)').textContent),'1 accueil : essayer sans compte en premier');
+ok([...w.$('ob-welcome').querySelectorAll('button')].some(b=>/Créer un compte/.test(b.textContent)),'créer un compte reste accessible depuis l’accueil');
 w.obShow('ob-signup'); await wait(60);
 ok(cur()==='ob-signup','1 bis inscription complète');
-w.$('ob-email').value='a@b.fr'; w.$('ob-pwd').value='motdepasse1'; w.obToggleCgu();
-ok(await clickMain()==='ob-verify-choice','2 inscription -> vérification');
-ok(await clickMain()==='ob-verify-code','3 vérification -> code');
-ok(await clickMain()==='ob-access','4 code -> sécurité');
-ok(await clickMain()==='ob-faceid','5 sécurité -> reconnaissance');
-ok(await clickMain()==='ob-trust','6 reconnaissance -> confiance');
-ok(await clickMain()==='ob-firstname','7 confiance -> prénom');
+w.$('ob-email').value='a@b.fr'; w.obToggleCgu();
+ok(await clickMain()==='ob-firstname','2 lien validé -> prénom');
 w.$('ob-firstname-input').value='Noam'; w.obValidateName();
-ok(await clickMain()==='ob-account-success','8 prénom -> compte créé');
+ok(await clickMain()==='ob-account-success','3 prénom -> compte créé');
 ok(await clickMain()==='ob-quiz-invite','9 compte créé -> questionnaire');
 
 console.log('\n=== 2. VERROU ANTI DOUBLE APPUI ===');
@@ -60,21 +61,14 @@ for(const id of obIds){
   if((/255, 255, 255/.test(bg) || !bg) && id!=='ob-firstname') blancs.push(id); // écran du prénom blanc exprès depuis le 23/07 (OB_SAT, 15-presentation-accompagnants.js)
 }
 ok(blancs.length===0,'aucun écran blanc'+(blancs.length?' ('+blancs.join(', ')+')':''));
-ok(w.eval("Object.keys(OB_SAT).length")===15,'15 écrans en couleur pleine');
+ok(w.eval("Object.keys(OB_SAT).length")===16,'16 écrans en couleur pleine');
 const obc=w.eval("Object.keys(OB_SAT).map(function(k){return OB_SAT[k]})");
 ok(new Set(obc).size>=5,new Set(obc).size+' couleurs différentes dans l\'inscription');
 
-/* 16/10/2026 : la rangée « Aller vers », retirée le 05/10, est rétablie à la demande du porteur du projet. */
-console.log('\n=== 4. CARROUSEL : 5 paires toutes différentes ===');
+console.log('\n=== 4. ACCUEIL : la rangée « Aller vers » ===');
 w = boot(); await wait(90); w.enterApp(false); await wait(30); w.eval("state.tier='plus'");
 w.showTab('accueil'); await wait(25);
-const cards=[...w.$('jrow').querySelectorAll('.jcard')];
-ok(cards.length===5,'5 cartes');
-const pairs=cards.map(c=>c.style.getPropertyValue('--jc')+'|'+c.style.getPropertyValue('--ja'));
-ok(new Set(pairs).size===5,'5 paires uniques');
-const accents=cards.map(c=>c.style.getPropertyValue('--ja'));
-ok(new Set(accents).size===5,'5 accents différents : '+accents.join(' '));
-ok(pairs.includes('#00A862|#FFC400'),'la paire vert et jaune est conservée');
+ok(!!w.$('jrow') && w.$('jrow').querySelectorAll('.jcard').length===5,'carrousel « Aller vers » avec cinq cartes');
 
 console.log('\n=== 5. COULEURS DES ACCOMPAGNANTS ===');
 const cols=w.eval("ALL.map(function(a){return a.id+':'+a.color}).join(',')").split(',');

@@ -483,7 +483,7 @@ function renderObjIntro(){
   var h='<div class="qz2-wrap" style="height:100%"><div class="qz2-head"><button class="qz2-close" onclick="objqClose()">'+qzIcoClose()+'</button></div>'
     +'<div class="qz2-body">'
     +'<div style="flex:1;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;gap:10px">'
-    +'<div class="qz2-q">Quel sera ton objectif ?</div>'
+    +'<div class="qz2-q">Quel sera ton 1er objectif ?</div>'
     +'<div class="qz2-hint">Quelques questions rapides, pour te proposer un premier objectif concret adapté à ce que tu vis en ce moment. Tu pourras toujours le renommer ou en changer ensuite.</div>'
     +'</div>'
     +'<div class="qz2-foot"><button class="btn full light" onclick="objqRenderQ()">Commencer</button></div>'

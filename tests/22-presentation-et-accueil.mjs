@@ -5,7 +5,8 @@ const ok=(c,n)=>{ if(c) pass++; else { fail++; fails.push(n); console.log('  ✗
 function boot(){
   const dom=new JSDOM(html,{runScripts:'dangerously',pretendToBeVisual:true,url:'https://maynd.fr/'});
   const w=dom.window; const errs=[];
-  w.fetch=()=>Promise.resolve({ok:true,json:()=>Promise.resolve({content:[{type:'text',text:'ok'}]})});
+  w.fetch=()=>Promise.resolve({ok:true,json:()=>Promise.resolve({text:'ok'})});
+  w.MAYND_SUPABASE_CLIENT={auth:{signInWithOtp:async()=>({error:null}),updateUser:async args=>({data:{user:{id:'guest-user',email:args.email,is_anonymous:false}},error:null}),getSession:async()=>({data:{session:{access_token:'test-token',user:{id:'guest-user',is_anonymous:true}}},error:null}),signInAnonymously:async()=>({data:{session:{access_token:'test-token',user:{id:'guest-user',is_anonymous:true}},user:{id:'guest-user',is_anonymous:true}},error:null})}};
   w.scrollTo=()=>{}; w.HTMLElement.prototype.scrollIntoView=()=>{}; w.confirm=()=>true; w.alert=()=>{};
   w.addEventListener('error',e=>errs.push((e.message||String(e.error))+' @'+(e.lineno||'')));
   w.addEventListener('unhandledrejection',e=>errs.push('p:'+e.reason));
@@ -17,6 +18,9 @@ w.enterApp(false); await wait(40); w.eval("state.tier='plus'");
 
 console.log('\n=== 1. PRÉSENTATION DES ACCOMPAGNANTS ===');
 ok(w.eval("JCARDS[3].go")==="openAgentDeck()",'la carte "Avec qui" ouvre la présentation');
+w.showTab('accueil'); await wait(30);
+ok(!!w.$('jrow') && w.$('jrow').querySelectorAll('.jcard').length===5,'rangée « Aller vers » rendue sur l’accueil');
+ok(w.$('jrow').textContent.includes('Où tu vas') && w.$('jrow').textContent.includes('Comment tu vas') && w.$('jrow').textContent.includes('Qui tu es'),'cartes cap, humeur et profil affichées');
 w.openAgentDeck(); await wait(60);
 ok(w.$('deck').classList.contains('show'),'écran plein ouvert');
 const pages=[...w.document.querySelectorAll('#deck-track .deck-page')];
@@ -150,47 +154,60 @@ async function step(){
   const s=w2.document.querySelector('#onboarding .ob-screen.on');
   const btns=[...s.querySelectorAll('button[onclick]')].filter(b=>!b.className.includes('ob-back'));
   const main=btns.find(b=>b.className.includes('btn') && !b.className.includes('ghost')) || btns[0];
-  main.click(); await wait(70); return c2();
+  main.click(); await wait(70);
+  if(c2()==='ob-email-sent'){
+    const pending=JSON.parse(w2.localStorage.getItem('maynd.auth.pending.v1'));
+    w2.finaliserConnexionMaynd({id:pending.guestUpgrade?pending.userId:'test-user',email:pending.email,is_anonymous:false},pending);
+  }
+  return c2();
 }
-/* 05/10/2026 : on commence par parler à MIA. Le cap naît de la conversation, le compte est
-   proposé au troisième échange, en version courte. */
+/* 21/10/2026 : le choix d'essayer ouvre une session temporaire avant le premier échange. */
 let nRep=0;
 w2.fetch=()=>{ nRep++; const txt= nRep===2 ? 'Je t’entends.\n[[CAP:Retrouver du calme au travail]]' : 'Je t’entends.';
-  return Promise.resolve({ok:true,status:200,json:()=>Promise.resolve({content:[{type:'text',text:txt}]})}); };
-w2.eval("state.apiKey='x'");
+  return Promise.resolve({ok:true,status:200,json:()=>Promise.resolve({text:txt})}); };
 const welcomeMain=w2.$('ob-welcome').querySelector('.btn:not(.ghost)');
-ok(/Commencer/.test(welcomeMain.textContent),'a. l\'accueil propose de commencer tout de suite');
-welcomeMain.click(); await wait(90);
-ok(w2.$('onboarding').classList.contains('done') && w2.eval('activeScreen()')==='tab-chat','a2. directement dans la discussion avec MIA, sans formulaire');
-ok(!w2.$('mood-screen').classList.contains('show'),'a3. pas d\'écran d\'humeur avant le premier échange');
+ok(/Essayer d’abord/.test(welcomeMain.textContent),'a. l\'accueil propose d\'essayer sans compte');
+await w2.obCommencer(); await wait(90);
+ok(c2()==='ob-firstname' && !w2.$('onboarding').classList.contains('done'),'a2. l’essai commence par l’écran de présentation');
+ok(w2.eval('state.account.anonymous') && w2.eval('state.account.id')==='guest-user','a2 bis. session de découverte créée avant la conversation');
+ok(/Présente-toi/.test(w2.$('ob-firstname').textContent),'a3. la première étape invite à se présenter');
+ok(c2()==='ob-firstname' && nRep===0,'a4. aucune réponse de MIA avant la fin du tunnel');
+w2.$('ob-firstname-input').value='Noam'; w2.obValidateName(); w2.obSaveFirstname(); await wait(20);
+ok(w2.$('orient').classList.contains('show') && /Quel sera ton 1er objectif/.test(w2.$('or-inner').textContent),'a5. après le prénom, le tunnel présente le premier objectif');
+ok(!w2.$('onboarding').classList.contains('done'),'a6. le questionnaire précède toujours l’entrée dans MAYND');
+const objStart=w2.$('or-inner').querySelector('.qz2-foot button');
+objStart.click(); await wait(20);
+let objSteps=0;
+while(w2.$('orient').classList.contains('show') && w2.document.querySelector('#or-inner .qz2-opt') && objSteps<12){
+  w2.objqPick(0); objSteps++; await wait(190);
+}
+await wait(20);
+ok(objSteps>0 && w2.eval('state.objectives.length')>0,'a7. le tunnel crée le premier objectif avant la conversation');
+ok(w2.$('onboarding').classList.contains('done') && w2.eval('activeScreen()')==='tab-chat','a8. MIA s’ouvre après la création de l’objectif');
+ok(!w2.$('mood-screen').classList.contains('show'),'a9. pas d’écran d’humeur avant la conversation');
 const portes=[...w2.document.querySelectorAll('#messages .choix-row .choix-b')];
-ok(/Qu’est-ce qui t’amène/.test(w2.$('messages').textContent) && portes.length===4,'a4. MIA demande ce qui l\'amène, avec quatre portes d\'entrée');
+ok(/Qu’est-ce qui t’amène/.test(w2.$('messages').textContent) && portes.length===4,'a10. MIA accueille la personne après le tunnel');
 portes[1].click(); await wait(150);
-ok(w2.eval("activeThread().msgs.filter(function(m){return m.role==='user'}).length")===1 && nRep===1 && !w2.document.querySelector('#messages > .choix-row'),'a5. une porte d\'entrée envoie le premier message, MIA répond');
+ok(w2.eval("activeThread().msgs.filter(function(m){return m.role==='user'}).length")===1 && nRep===1 && !w2.document.querySelector('#messages > .choix-row'),'a11. une porte d’entrée envoie le premier message, MIA répond');
 for(const t of ['Je dors mal depuis que j’ai changé d’équipe','Je voudrais retrouver du calme au travail']){ w2.$('chat-input').value=t; await w2.send(); await wait(150); }
-const capCard=w2.document.querySelector('#messages .chat-carte.cap');
-ok(!!capCard && /Retrouver du calme au travail/.test(capCard.textContent),'a6. MIA propose un cap, avec ses mots');
-[...capCard.querySelectorAll('button')].find(b=>/C’est ça/.test(b.textContent)).click(); await wait(40);
-ok(w2.eval('state.cap')==='Retrouver du calme au travail' && /Ton cap est posé/.test(w2.$('messages').textContent),'a7. le cap naît de la conversation');
+ok(!!w2.eval('state.cap') && !w2.eval('state.capMeta'),'a6. le premier objectif est défini avant l’entrée dans la conversation');
+ok(!w2.document.querySelector('#messages .chat-carte.cap'),'a7. MIA ne redemande pas un cap déjà défini');
 const garde=w2.document.querySelector('#messages .chat-carte.garde');
-ok(!!garde,'a8. au troisième échange, MIA propose de garder le fil');
+ok(!!garde,'a8. au troisième échange, MAYND propose de garder le fil');
 [...garde.querySelectorAll('button')].find(b=>/Créer mon compte/.test(b.textContent)).click(); await wait(70);
 ok(!w2.$('onboarding').classList.contains('done') && c2()==='ob-signup','a9. création de compte, au moment où elle a du sens');
-w2.$('ob-email').value='a@b.fr'; w2.$('ob-pwd').value='motdepasse1'; w2.obToggleCgu();
+w2.$('ob-email').value='a@b.fr'; w2.obToggleCgu();
 ok(await step()==='ob-firstname','a10. version courte : du courriel directement au prénom');
 w2.$('ob-firstname-input').value='Noam'; w2.obValidateName();
 await step();
 ok(w2.$('onboarding').classList.contains('done') && w2.eval('state.name')==='Noam' && w2.eval('state.account.email')==='a@b.fr','a11. compte créé, retour dans la discussion');
+w2.MAYND_SUPABASE_CLIENT.auth.getSession=async()=>({data:{session:{access_token:'test-token',user:{id:'guest-user',email:'a@b.fr',is_anonymous:false}}},error:null});
 /* L'inscription complète reste disponible (bouton « Inscription » de l'accueil). */
 w2.openInscription(); await wait(30); w2.obShow('ob-signup'); await wait(70);
-ok(await step()==='ob-verify-choice','b. vérification');
-ok(await step()==='ob-verify-code','c. code');
-ok(await step()==='ob-access','d. sécurité');
-ok(await step()==='ob-faceid','e. reconnaissance');
-ok(await step()==='ob-trust','f. confiance');
-ok(await step()==='ob-firstname','g. prénom');
+w2.$('ob-email').value='a@b.fr'; w2.obToggleCgu();
+ok(await step()==='ob-firstname','b. prénom après validation du lien');
 w2.$('ob-firstname-input').value='Noam'; w2.obValidateName();
-ok(await step()==='ob-account-success','h. compte créé');
+ok(await step()==='ob-account-success','c. compte créé');
 w2.enterApp(false); await wait(50); w2.eval("state.tier='plus'");
 w2.startQuiz(); await wait(40);
 for(let i=0;i<9;i++){ const b=w2.document.querySelectorAll('#quiz-inner .qz2-opt'); if(b.length) b[1].click(); else if(typeof w2.qzSkipText==='function') w2.qzSkipText(); await wait(250); }

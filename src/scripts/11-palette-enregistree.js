@@ -63,7 +63,7 @@ var OB_SAT={
 var OB_DARK={'ob-pay-success':true};
 /* les écrans de saisie passent en blanc pur, jamais en teinte délavée */
 var OB_WHITE=['ob-signup','ob-email','ob-pwd','ob-verify-code','ob-otp','ob-faceid',
-              'ob-pin-create','ob-pin-confirm','ob-firstname','ob-payment','ob-login','ob-cgu'];
+              'ob-pin-create','ob-pin-confirm','ob-firstname','ob-payment','ob-login','ob-reset-password','ob-cgu'];
 /* ═══════════════ VERROU ANTI DOUBLE APPUI ═══════════════ */
 var _locks={};
 function lockFor(el, ms){
@@ -107,6 +107,5 @@ function lockFor(el, ms){
     window[n]=function(){ var r=g.apply(this, arguments); try{ paintChat(); }catch(e){} return r; };
   });
 })();
-
 
 

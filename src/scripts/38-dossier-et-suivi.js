@@ -256,7 +256,6 @@ async function assistantReply(opts){
   opts=opts||{};
   /* la personne vient de parler : les choix et les outils de la réponse précédente s'effacent */
   try{ [].slice.call(document.querySelectorAll('#messages .choix-row')).forEach(function(x){ x.parentNode.removeChild(x); }); rafraichirOutils(); }catch(e){}
-  if(!state.apiKey){ addError(t('needKey')+'<br><a class="keylink" onclick="openProfile()">'+t('openProfileLink')+'</a>'); return null; }
   addTyping();
   try{
     var th=activeThread();
@@ -264,7 +263,7 @@ async function assistantReply(opts){
     var allMsgs=th.msgs.filter(function(m){ return m.role; }).map(function(m){ return {role:m.role, content:m.content}; });
     var msgs=allMsgs.length>KEEP_RAW ? allMsgs.slice(-KEEP_RAW) : allMsgs;
     while(msgs.length && msgs[0].role!=='user') msgs.shift();
-    var out=await callClaude(blocs, msgs, REPONSE_MAX_TOKENS, {effort:'low'});
+    var out=await callClaude(blocs, msgs, REPONSE_MAX_TOKENS, {effort:'low', operation:'reply'});
     removeTyping();
     var r=parseSignals(out||'');
     var capped=r.clean ? enforceLengthCap(r.clean, plafondMots(th)) : r.clean;
@@ -305,7 +304,7 @@ function apresAffichage(texte, fn){
 function carteEl(m, i){
   if(m.prevention) return preventionEl(m);
   if(m.jeu) return jeuCarteEl(m, i);
-  if(m.finGratuit) return finGratuitEl(m);
+  if(m.finGratuit) return finGratuitEl(m, i);
   if(m.capProp && typeof capCarteEl==='function') return capCarteEl(m, i);
   if(m.gardeFil && typeof gardeFilEl==='function') return m.ferme ? null : gardeFilEl(m, i);
   return null;
@@ -450,7 +449,7 @@ function pasEnCoursListe(){
 }
 async function lireDiscussion(threadId){
   var th=(state.threads||[]).find(function(x){ return x.id===threadId; });
-  if(!th || !state.apiKey) return;
+  if(!th) return;
   var msgs=(th.msgs||[]).filter(function(m){ return m.role; });
   var depuis=th.luJusqua||0;
   if(msgs.length<=depuis) return;
@@ -461,11 +460,11 @@ async function lireDiscussion(threadId){
   var payload='Dossier :\n'+(dossierLignes().join('\n')||'vide')+'\n\nPas en cours :\n'+pasEnCoursListe()
     +'\n\nDerniers échanges :\n'+recents+'\n\nDernier message de la personne, celui que tu lis :\n'+users.map(function(m){ return m.content; }).join('\n');
   try{
-    var out=await callClaude(LECTURE_SYSTEM, [{role:'user', content:payload}], 900, {model:modeleLecture()});
+    var out=await callClaude(LECTURE_SYSTEM, [{role:'user', content:payload}], 900, {model:modeleLecture(), operation:'analysis'});
     var j=extraireJSON(out);
     if(j) appliquerLecture(th, j);
     persist();
-  }catch(e){ th.luJusqua=depuis; persist(); }
+  }catch(e){ th.luJusqua=depuis; persist(); console.error('La lecture différée de la discussion a échoué.',e); }
 }
 var SIGNAUX_VALIDES=['stagnation','blocage','desalignement','progression'];
 function appliquerLecture(th, j){
@@ -529,7 +528,6 @@ function compterPourSynthese(){
 }
 function listeTextes(x, max){ return (Array.isArray(x)?x:[]).map(function(s){ return String(s||'').trim(); }).filter(function(s){ return s && s.length<=300 && !dossierEfface(s); }).slice(0, max); }
 async function synthetiserDossier(){
-  if(!state.apiKey) return;
   var d=dossier();
   var recents=[];
   (state.threads||[]).slice().sort(function(a,b){ return b.updated-a.updated; }).slice(0,3).forEach(function(th){
@@ -538,14 +536,14 @@ async function synthetiserDossier(){
   var actuel={situation:d.situation, personnes:d.personnes, aide:d.aide, marchePas:d.marchePas, facon:d.facon, hypothese:d.hypothese||null, faits:d.faits};
   var payload='Dossier actuel :\n'+JSON.stringify(actuel)+'\n\nLignes effacées par la personne, à ne jamais réécrire :\n'+(d.effaces.join('\n')||'aucune')+'\n\nÉchanges récents :\n'+recents.join('\n');
   try{
-    var out=await callClaude(DOSSIER_SYSTEM, [{role:'user', content:payload}], 1400, {model:modeleLecture()});
+    var out=await callClaude(DOSSIER_SYSTEM, [{role:'user', content:payload}], 1400, {model:modeleLecture(), operation:'analysis'});
     var j=extraireJSON(out); if(!j) return;
     if(typeof j.situation==='string' && !dossierEfface(j.situation)) d.situation=j.situation.slice(0,900);
     d.personnes=listeTextes(j.personnes, 12); d.aide=listeTextes(j.aide, 8); d.marchePas=listeTextes(j.marchePas, 8);
     d.facon=listeTextes(j.facon, 5); d.faits=listeTextes(j.faits, 15);
     if(j.hypothese && j.hypothese.texte && !dossierEfface(j.hypothese.texte)) d.hypothese={texte:String(j.hypothese.texte).slice(0,200), certitude:/^(faible|moyenne|forte)$/.test(j.hypothese.certitude)?j.hypothese.certitude:'faible'};
     d.maj=Date.now(); persist();
-  }catch(e){}
+  }catch(e){ console.error('La synthèse différée du dossier a échoué.',e); }
 }
 
 /* ─────────── profil : « Ce que MAYND retient de toi » ─────────── */

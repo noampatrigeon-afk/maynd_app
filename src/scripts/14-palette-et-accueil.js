@@ -27,7 +27,7 @@ var OB_TINTS={'#974AF0':'#EDE1FF','#224CF2':'#DFE8FF','#E8467F':'#FFE0EC','#00A8
 var OB_SOFT={
   'ob-signup':'#EDE1FF','ob-email':'#DFE8FF','ob-pwd':'#DFE8FF','ob-cgu':'#FFE0EC',
   'ob-verify-code':'#D8F2E4','ob-otp':'#D8F2E4','ob-faceid':'#E6D9FF',
-  'ob-pin-create':'#EDE1FF','ob-pin-confirm':'#EDE1FF','ob-payment':'#FFE6D2','ob-login':'#DFE8FF'
+  'ob-pin-create':'#EDE1FF','ob-pin-confirm':'#EDE1FF','ob-payment':'#FFE6D2','ob-login':'#DFE8FF','ob-reset-password':'#DFE8FF'
 };
 (function(){
   var f=window.obShow;
@@ -123,5 +123,16 @@ var JCARDS=[
   {c:'#FE6601', a:'#FFDBC2', lb:'Accompagnants', t:'Avec qui',       go:"openAgentDeck()"},
   {c:'#E8467F', a:'#FFAFCF', lb:'Supervision',   t:'Qui te suit',    go:"showTab('objectifs')"}
 ];
-
-
+renderJRow();
+var homeCardsRow=$('jrow');
+if(homeCardsRow){
+  homeCardsRow.addEventListener('wheel',function(e){
+    var delta=e.shiftKey && !e.deltaX ? e.deltaY : (e.deltaX || e.deltaY);
+    var max=homeCardsRow.scrollWidth-homeCardsRow.clientWidth;
+    var next=Math.max(0,Math.min(max,homeCardsRow.scrollLeft+delta));
+    if(delta && next!==homeCardsRow.scrollLeft){
+      e.preventDefault();
+      homeCardsRow.scrollLeft=next;
+    }
+  },{passive:false});
+}

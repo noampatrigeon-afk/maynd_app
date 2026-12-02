@@ -426,10 +426,10 @@ const ETAT_COURANT_SYSTEM=`Tu résumes, pour un usage interne jamais montré à 
    résumé précédent, pour éviter la dérive. */
 async function regenerateEtatCourant(th){
   try{
-    if(!th || !state.apiKey) return;
+    if(!th) return;
     const allMsgs=(th.msgs||[]).filter(function(m){ return m.role; }).map(function(m){ return {role:m.role, content:m.content}; });
     if(!allMsgs.length) return;
-    const summary=await callClaude(ETAT_COURANT_SYSTEM, allMsgs, 600);
+    const summary=await callClaude(ETAT_COURANT_SYSTEM, allMsgs, 600, {operation:'analysis'});
     if(summary && summary.trim()){
       th.etatCourant=summary.trim();
       th.etatCourantAt=allMsgs.length;

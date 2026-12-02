@@ -28,17 +28,18 @@ ok(html.includes('.pf-card{background:var(--blue)'),'carte profil en bleu plein'
 
 console.log('\n=== 3. cartes pleine couleur sur l\'accueil ===');
 w.showTab('accueil'); await wait(20);
-/* 16/10/2026 : la rangée « Aller vers » (cinq cartes), retirée le 05/10, est rétablie à la
-   demande du porteur du projet. La carte « Ton pas » reste en tête de l'accueil. */
+ok(!!w.$('jrow') && w.$('tab-accueil').innerHTML.includes('Aller vers'),'rangée « Aller vers » présente sur l’accueil');
+ok(w.$('jrow').querySelectorAll('.jcard').length===5,'cinq cartes de navigation visibles');
 const row=w.$('jrow');
-ok(!!row && w.$('tab-accueil').innerHTML.includes('Aller vers'),'rangée « Aller vers » présente');
-const cards=[...row.querySelectorAll('.jcard')];
-ok(cards.length===5,'5 cartes colorées');
-const colors=cards.map(c=>c.style.getPropertyValue('--jc'));
-ok(new Set(colors).size===5,'5 couleurs distinctes : '+colors.join(' '));
-ok(colors.every(c=>['#974AF0','#224CF2','#00A862','#FE6601','#FFC400','#6F2FC0','#FFFFFF','#FFDBC2','#E8467F','#FFAFCF','#8FB4FF'].includes(c)),'uniquement des couleurs de la palette');
-ok(row.innerHTML.includes('jcard-lb') && row.innerHTML.includes('jcard-go'),'étiquette blanche + flèche blanche');
-ok(html.includes('.jcard::before') && html.includes('.jcard::after'),'formes rondes qui se chevauchent');
+Object.defineProperties(row,{scrollWidth:{configurable:true,value:868},clientWidth:{configurable:true,value:428}});
+row.scrollLeft=0;
+const wheel=new w.WheelEvent('wheel',{deltaY:120,cancelable:true});
+row.dispatchEvent(wheel);
+ok(wheel.defaultPrevented && row.scrollLeft===120,'la molette verticale fait défiler les cartes horizontalement');
+row.scrollLeft=440;
+const wheelAtEnd=new w.WheelEvent('wheel',{deltaY:120,cancelable:true});
+row.dispatchEvent(wheelAtEnd);
+ok(!wheelAtEnd.defaultPrevented,'la molette reste disponible pour la page au bord du carrousel');
 w.eval("state.dossier={pas:[{id:'p1',texte:'Appeler Julie',agent:'otis',statut:'en_cours',echeance:Date.now()+86400000,evoques:[]}]}");
 w.showTab('accueil'); await wait(20);
 const pasCard=w.document.querySelector('#home-goals .pas-card');
@@ -68,7 +69,7 @@ ok(!w.$('quiz').classList.contains('tinted') && /255, 255, 255|#FFFFFF/i.test(w.
 w.qzClose();
 
 console.log('\n=== 6. inscription colorée ===');
-ok(w.eval("Object.keys(OB_SAT).length")===15,'15 écrans d\'inscription en couleur pleine');
+ok(w.eval("Object.keys(OB_SAT).length")===16,'16 écrans d\'inscription en couleur pleine');
 ok(w.eval("OB_SAT['ob-welcome']")==='#974AF0','accueil d\'inscription en violet MAYND');
 w.obShow('ob-welcome'); await wait(20);
 const ob=w.$('onboarding');

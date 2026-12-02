@@ -138,7 +138,7 @@ var LIGHT_AGENTS=[];
 (function(){ try{ ALL.forEach(function(a){ if(AGENT_COLORS[a.id]) a.color=AGENT_COLORS[a.id]; }); }catch(e){} })();
 /* ═══════════════ INSCRIPTION — écran du prénom en blanc, vert MAYND au compte prêt ═══════════════ */
 var OB_SAT={
-  'ob-welcome':'#974AF0', 'ob-signup':'#FE6601', 'ob-verify-choice':'#224CF2', 'ob-verify-code':'#E8467F', 'ob-access':'#00A862',
+  'ob-welcome':'#974AF0', 'ob-signup':'#FE6601', 'ob-email-sent':'#FE6601', 'ob-verify-choice':'#224CF2', 'ob-verify-code':'#E8467F', 'ob-access':'#00A862',
   'ob-faceid':'#00A862', 'ob-fingerprint':'#00A862', 'ob-pin-create':'#00A862', 'ob-pin-confirm':'#00A862',
   'ob-trust':'#0E2B6B', 'ob-firstname':'#FFFFFF', 'ob-account-success':'#00A862',
   'ob-quiz-invite':'#6F2FC0', 'ob-plan':'#FE6601', 'ob-pay-success':'#FFC400'
@@ -150,7 +150,7 @@ var OB_TINTS={'#974AF0':'#EDE1FF','#224CF2':'#DFE8FF','#0C96C7':'#DDF0F8','#6F2F
 var OB_SOFT={
   'ob-signup':'#EDE1FF','ob-email':'#DFE8FF','ob-pwd':'#DFE8FF','ob-cgu':'#EDE1FF',
   'ob-verify-code':'#DFE8FF','ob-otp':'#DFE8FF','ob-faceid':'#D8F2E4',
-  'ob-pin-create':'#D8F2E4','ob-pin-confirm':'#D8F2E4','ob-payment':'#FFE6D2','ob-login':'#DFE8FF'
+  'ob-pin-create':'#D8F2E4','ob-pin-confirm':'#D8F2E4','ob-payment':'#FFE6D2','ob-login':'#DFE8FF','ob-reset-password':'#DFE8FF'
 };
 (function(){
   var f=window.obShow;
@@ -188,6 +188,4 @@ function renderAgentList(mode){
   h+='<div class="agx-sec">Tous les accompagnants</div>'+baseShown.map(function(id){return agentRowHTML(id,mode);}).join('');
   return h;
 }
-
-
 

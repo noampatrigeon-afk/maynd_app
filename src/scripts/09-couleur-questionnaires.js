@@ -172,7 +172,7 @@ var OB_TINT={
   'ob-access':'#F1E8FF','ob-faceid':'#F1E8FF','ob-pin-create':'#F1E8FF','ob-pin-confirm':'#F1E8FF',
   'ob-trust':'#E8EFFF','ob-firstname':'#FFEDE1','ob-account-success':'#F1E8FF',
   'ob-quiz-invite':'#E8EFFF','ob-plan':'#F1E8FF','ob-payment':'#E8EFFF','ob-pay-success':'#FFEDE1',
-  'ob-login':'#E8EFFF'
+  'ob-login':'#E8EFFF','ob-reset-password':'#E8EFFF'
 };
 /* ═══════════════ ROUTAGE DES SONS PAR SITUATION ═══════════════ */
 function sndFor(el){
@@ -245,6 +245,5 @@ function colorSections(root){
     window[n]=function(){ var r=g.apply(this,arguments); try{ sfx(n==='obPay'?'unlock':'success'); }catch(e){} return r; };
   });
 })();
-
 
 

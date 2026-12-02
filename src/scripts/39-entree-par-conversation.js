@@ -10,9 +10,9 @@
    2. Le cap : après deux échanges, MIA propose un cap en une phrase, avec les
       mots de la personne ([[CAP:…]]). Une carte : « C'est ça » le pose,
       « Pas tout à fait » relance l'échange.
-   3. Le compte : au troisième échange, « Je garde le fil pour toi ? ». Version
-      courte : courriel, mot de passe, puis prénom, année et genre. La
-      vérification et l'accès rapide viennent plus tard.
+   3. Le compte : la personne peut essayer d'abord ou créer son compte depuis
+      l'accueil. En mode découverte, une session anonyme conserve le quota ; au
+      troisième échange, MAYND propose de rattacher un courriel pour garder le fil.
    4. L'accès rapide (Face ID, empreinte ou code) est proposé sur l'accueil à
       partir du deuxième lancement, une fois le compte créé.
    5. Le rappel « Qui es-tu ? » ne s'impose plus à qui est entré par la
@@ -66,7 +66,7 @@ function capNon(i){
 function gardeFilEl(m, i){
   var d=document.createElement('div'); d.className='chat-carte garde';
   d.innerHTML='<div class="cc-t">Je garde le fil pour toi ?</div>'
-    +'<div class="cc-x">Ton prénom et ton courriel suffisent, pour ne rien perdre de ce qu’on se dit.</div>'
+    +'<div class="cc-x">Avec ton adresse courriel, MAYND garde le fil. Tu pourras ajouter ton prénom ensuite.</div>'
     +'<div class="cc-btns"><button class="cc-b" onclick="gardeFilCreer('+i+')">Créer mon compte</button><button class="cc-b ghost" onclick="gardeFilPlusTard('+i+')">Plus tard</button></div>';
   return d;
 }

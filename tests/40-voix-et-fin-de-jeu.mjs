@@ -5,7 +5,8 @@ const ok=(c,n)=>{ if(c) pass++; else { fail++; fails.push(n); console.log('  ✗
 function boot(){
   const dom=new JSDOM(html,{runScripts:'dangerously',pretendToBeVisual:true,url:'https://maynd.fr/'});
   const w=dom.window; const errs=[];
-  w.fetch=()=>Promise.resolve({ok:true,json:()=>Promise.resolve({content:[{type:'text',text:'ok'}]})});
+  w.fetch=()=>Promise.resolve({ok:true,json:()=>Promise.resolve({text:'ok'})});
+  w.MAYND_SUPABASE_CLIENT={auth:{getSession:async()=>({data:{session:{access_token:'test-token'}},error:null})}};
   w.scrollTo=()=>{}; w.HTMLElement.prototype.scrollIntoView=()=>{}; w.confirm=()=>true; w.alert=()=>{};
   w.addEventListener('error',e=>errs.push((e.message||String(e.error))+' @'+(e.lineno||'')));
   w.addEventListener('unhandledrejection',e=>errs.push('p:'+e.reason));
@@ -47,7 +48,7 @@ console.log('\n=== 2 bis. « EN PARLER » : RÉCAPITULATIF ENVOYÉ, RÉPONSE DAN
   /* 05/10/2026 : la consigne système part en blocs (mise en cache du socle et du dossier) ; on relit leur texte. */
   w.fetch=(u,o)=>{ calls++; try{ const s=JSON.parse(o.body).system||''; systems.push(Array.isArray(s)?s.map(b=>b.text).join('\n'):s); }catch(e){}
     const txt= calls===1 ? 'Ta tête tourne la nuit. Sol travaille ça, je lui propose de venir. [[SUGGEST:sol]]' : '[[REDIGE:sol]] Miro m’a fait venir. Qu’est-ce qui tourne le plus ?';
-    return Promise.resolve({ok:true,status:200,json:()=>Promise.resolve({content:[{type:'text',text:txt}]})}); };
+    return Promise.resolve({ok:true,status:200,json:()=>Promise.resolve({text:txt})}); };
   w.openGame('sommeil'); await wait(10);
   for(const l of ['Cette année','Je me réveille la nuit','Ma tête qui tourne','Couper les écrans le soir','Essayer quelque chose de léger']) await answer(l);
   w.document.querySelector('.game-next').click(); await wait(200);

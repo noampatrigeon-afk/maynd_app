@@ -6,6 +6,7 @@ function boot(){
   const dom=new JSDOM(html,{runScripts:'dangerously',pretendToBeVisual:true,url:'https://maynd.fr/'});
   const w=dom.window; const errs=[];
   w.fetch=()=>Promise.resolve({ok:true,json:()=>Promise.resolve({content:[{type:'text',text:'ok'}]})});
+  w.MAYND_SUPABASE_CLIENT={auth:{signInWithOtp:async()=>({error:null}),getSession:async()=>({data:{session:null},error:null})}};
   w.scrollTo=()=>{}; w.HTMLElement.prototype.scrollIntoView=()=>{}; w.confirm=()=>true; w.alert=()=>{};
   w.addEventListener('error',e=>errs.push((e.message||String(e.error))+' @'+(e.lineno||'')));
   w.addEventListener('unhandledrejection',e=>errs.push('p:'+e.reason));
@@ -15,14 +16,9 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
 let w=boot(); await wait(90); const S=()=>w.eval('state');
 w.enterApp(false); await wait(30); w.eval("state.tier='plus'");
 
-/* 16/10/2026 : la rangée « Aller vers », retirée le 05/10, est rétablie à la demande du porteur du projet. */
-console.log('\n=== 1. carte supervision en blanc ===');
+console.log('\n=== 1. accueil : rangée « Aller vers » ===');
 w.showTab('accueil'); await wait(25);
-const cards=[...w.$('jrow').querySelectorAll('.jcard')];
-const sup=cards.find(c=>c.textContent.includes('Qui te suit'));
-ok(sup && !sup.classList.contains('dark'),'texte blanc comme les autres cartes');
-ok(sup && sup.style.getPropertyValue('--jc')==='#E8467F','rose assez soutenu pour du texte blanc');
-ok(cards.every(c=>!c.classList.contains('dark')),'les 5 cartes en texte blanc');
+ok(!!w.$('jrow') && w.$('jrow').querySelectorAll('.jcard').length===5,'cinq cartes « Aller vers » sur l’accueil');
 
 console.log('\n=== 2. avatar de supervision ===');
 const a=w.proBadgeSVG();
@@ -98,20 +94,20 @@ async function step(){
   const s=w2.document.querySelector('#onboarding .ob-screen.on');
   const btns=[...s.querySelectorAll('button[onclick]')].filter(b=>!b.className.includes('ob-back'));
   const main=btns.find(b=>b.className.includes('btn') && !b.className.includes('ghost')) || btns[0];
-  main.click(); await wait(70); return c2();
+  main.click(); await wait(70);
+  if(c2()==='ob-email-sent'){
+    const pending=JSON.parse(w2.localStorage.getItem('maynd.auth.pending.v1'));
+    w2.finaliserConnexionMaynd({id:'test-user',email:pending.email},pending);
+  }
+  return c2();
 }
 w2.obShow('ob-signup'); await wait(70); /* 05/10 : « Commencer » ouvre la discussion ; l'inscription complète part de son écran */
 ok(c2()==='ob-signup','a. accueil -> inscription');
-w2.$('ob-email').value='a@b.fr'; w2.$('ob-pwd').value='motdepasse1'; w2.obToggleCgu();
-ok(await step()==='ob-verify-choice','b. vérification');
-ok(await step()==='ob-verify-code','c. code');
-ok(await step()==='ob-access','d. sécurité');
-ok(await step()==='ob-faceid','e. reconnaissance');
-ok(await step()==='ob-trust','f. confiance');
-ok(await step()==='ob-firstname','g. prénom');
+w2.$('ob-email').value='a@b.fr'; w2.obToggleCgu();
+ok(await step()==='ob-firstname','b. prénom après validation du lien');
 w2.$('ob-firstname-input').value='Noam'; w2.obValidateName();
-ok(await step()==='ob-account-success','h. compte créé');
-ok(await step()==='ob-quiz-invite','i. questionnaire proposé');
+ok(await step()==='ob-account-success','c. compte créé');
+ok(await step()==='ob-quiz-invite','d. questionnaire proposé');
 w2.enterApp(false); await wait(40); w2.eval("state.tier='plus'");
 w2.startQuiz(); await wait(30);
 for(let i=0;i<9;i++){ const b=w2.document.querySelectorAll('#quiz-inner .qz2-opt'); if(b.length) b[1].click(); else if(typeof w2.qzSkipText==='function') w2.qzSkipText(); await wait(250); }

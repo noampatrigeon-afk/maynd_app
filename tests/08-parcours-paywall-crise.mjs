@@ -59,14 +59,13 @@ w.startWithAgent('soren'); await wait(10); // ancien exclusif MAYND+ : plus de t
 ok(w.$('pw-badge').textContent==='MAYND','soren n\'est plus un cas particulier, même paywall unique pour tous');
 ok(/seize accompagnants/i.test(w.$('pw-sub').textContent),'message paywall pertinent');
 w.closeSheet('paywall-backdrop','paywall-sheet');
-// limite 5 messages/jour
+// limite 5 réponses/jour, sans proposer un paywall tant que le paiement serveur n'existe pas
 const s4=S(); s4.tier='free'; s4.freeDay=w.eval('todayKey()'); s4.freeCount=5;
 w.showTab('chat'); await wait(10);
 const ci=w.$('chat-input'); if(ci){ ci.value='salut'; w.send(); }
 await wait(10);
-ok(w.$('paywall-sheet').classList.contains('show'),'limite 5 msg/jour -> paywall');
-ok(/limite/i.test(w.$('pw-title').textContent),'message de limite affiché');
-w.closeSheet('paywall-backdrop','paywall-sheet');
+ok(!w.$('paywall-sheet').classList.contains('show'),'la limite quotidienne ne propose pas un paiement non branché');
+ok(/reviennent demain/i.test(w.$('toast').textContent),'la limite indique quand les réponses reviennent');
 // MIA toujours accessible en freemium
 ok(w.isUnlocked('mia')===true && w.isUnlocked('naoki')===false,'MIA déverrouillée, accompagnants verrouillés');
 

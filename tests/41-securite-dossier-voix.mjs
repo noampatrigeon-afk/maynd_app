@@ -7,17 +7,19 @@ const ok=(c,n)=>{ if(c) pass++; else { fail++; fails.push(n); console.log('  ✗
 function boot(){
   const dom=new JSDOM(html,{runScripts:'dangerously',pretendToBeVisual:true,url:'https://maynd.fr/'});
   const w=dom.window; const errs=[];
-  w.fetch=()=>Promise.resolve({ok:true,status:200,json:()=>Promise.resolve({content:[{type:'text',text:'ok'}]})});
+  w.fetch=()=>Promise.resolve({ok:true,status:200,json:()=>Promise.resolve({text:'ok'})});
+  w.MAYND_SUPABASE_CLIENT={auth:{getSession:async()=>({data:{session:{access_token:'test-token'}},error:null})}};
   w.scrollTo=()=>{}; w.HTMLElement.prototype.scrollIntoView=()=>{}; w.confirm=()=>true; w.alert=()=>{};
   w.addEventListener('error',e=>errs.push((e.message||String(e.error))+' @'+(e.lineno||'')));
   w.addEventListener('unhandledrejection',e=>errs.push('p:'+e.reason));
   w.__errs=errs; return w;
 }
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
-const repond=(w, texte, journal)=>{ w.fetch=(u,o)=>{ if(journal) journal.push(JSON.parse(o.body)); return Promise.resolve({ok:true,status:200,json:()=>Promise.resolve({content:[{type:'text',text:typeof texte==='function'?texte():texte}]})}); }; };
+const repond=(w, texte, journal)=>{ w.fetch=(u,o)=>{ if(journal) journal.push(JSON.parse(o.body)); return Promise.resolve({ok:true,status:200,json:()=>Promise.resolve({text:typeof texte==='function'?texte():texte})}); }; };
 const sysTexte=b=>Array.isArray(b.system)?b.system.map(x=>x.text).join('\n'):String(b.system||'');
 
 let w=boot(); await wait(90); w.enterApp(false); await wait(30);
+w.eval("setProvider('anthropic')");
 w.eval("state.apiKey='x'; state.tier='plus'"); w.showTab('chat'); await wait(10);
 
 console.log('\n=== 1. REPÉRAGE DU RISQUE, EN LOCAL ===');
@@ -117,7 +119,7 @@ ok(!!w.document.querySelector('#messages .rep-outils .rep-pasjuste'),'« Ça ne 
 const req=journal[0];
 ok(Array.isArray(req.system) && req.system[0].cache_control && req.system[1].cache_control && !req.system[req.system.length-1].cache_control,'mise en cache : socle et dossier en cache, consigne du tour jamais');
 ok(/SOCLE COMMUN MAYND/.test(req.system[0].text) && /Dossier de la personne/.test(req.system[1].text) && /Consigne pour cette réponse/.test(req.system[2].text),'trois blocs, du plus stable au plus changeant');
-ok(req.max_tokens===2000 && req.output_config && req.output_config.effort==='low','longueur réglée par la consigne, plus en coupant ; effort bas');
+ok(req.max_tokens===2000 && req.effort==='low','longueur réglée par la consigne, plus en coupant ; effort bas');
 ok(req.model==='claude-sonnet-5-5','modèle : claude-sonnet-5-5');
 repond(w,'D’accord, le soir.', journal);
 chips[0].click(); await wait(40);
@@ -217,21 +219,22 @@ console.log('\n=== 11 ter. DEEPSEEK : LES MODÈLES DE LA DOCUMENTATION ===');
 /* 06/10/2026 : deepseek-chat et deepseek-reasoner ne figurent plus dans la documentation officielle,
    et la réflexion y est activée par défaut. */
 const ds=[];
-w.fetch=(u,o)=>{ ds.push({u, b:JSON.parse(o.body)}); return Promise.resolve({ok:true,status:200,json:()=>Promise.resolve({choices:[{message:{role:'assistant',content:'OK',reasoning_content:'(réflexion)'},finish_reason:'stop'}]})}); };
+w.fetch=(u,o)=>{ ds.push({u, h:o.headers, b:JSON.parse(o.body)}); return Promise.resolve({ok:true,status:200,json:()=>Promise.resolve({text:'OK'})}); };
 w.eval("state.apiKeys={deepseek:'sk-test'}; setProvider('deepseek')");
 ok(w.eval('state.model')==='deepseek-flash','DeepSeek : Flash par défaut');
 w.eval("state.model='deepseek-chat'");
 const repDS=await w.eval("callClaude('Réponds juste OK.',[{role:'user',content:'ping'}])");
-ok(repDS==='OK' && ds.length===1 && ds[0].u==='https://api.deepseek.com/chat/completions','DeepSeek : la réponse est lue, jamais la réflexion');
-ok(ds[0].b.model==='deepseek-flash' && ds[0].b.thinking && ds[0].b.thinking.type==='disabled' && ds[0].b.max_tokens===1200,'un ancien « deepseek-chat » part en deepseek-flash, réflexion coupée');
+ok(repDS==='OK' && ds.length===1 && ds[0].u===w.MAYND_AI_CHAT_URL,'DeepSeek : la réponse passe par le relais serveur');
+ok(ds[0].h.authorization==='Bearer test-token' && ds[0].h.apikey===w.MAYND_SUPABASE_PUBLISHABLE_KEY,'le relais reçoit la session et la clé publique, jamais la clé DeepSeek');
+ok(ds[0].b.provider==='deepseek' && ds[0].b.model==='deepseek-flash' && ds[0].b.max_tokens===1200 && ds[0].b.operation==='reply','un ancien « deepseek-chat » est migré et la réponse est marquée');
 ok(w.eval("MODELES_MIGRES['deepseek-chat']")==='deepseek-flash' && w.eval("MODELES_MIGRES['deepseek-reasoner']")==='deepseek-v4-pro','les anciens noms sont migrés au chargement');
 w.eval("setModel('deepseek-v4-pro')");
 await w.eval("callClaude(composeSystemBlocs(),[{role:'user',content:'ping'}],2000,{effort:'low'})");
 const corpsPro=ds[1].b;
-ok(corpsPro.model==='deepseek-v4-pro' && corpsPro.thinking.type==='enabled' && corpsPro.max_tokens>=8000,'Pro : réflexion gardée, avec la place pour ne jamais couper la réponse');
-ok(corpsPro.messages[0].role==='system' && /SOCLE COMMUN MAYND/.test(corpsPro.messages[0].content) && /Consigne pour cette réponse/.test(corpsPro.messages[0].content) && !corpsPro.output_config && !corpsPro.system,'les trois blocs partent en un seul message système, sans réglage propre à Claude');
-await w.eval("callClaude(LECTURE_SYSTEM,[{role:'user',content:'{}'}],900,{model:modeleLecture()})");
-ok(ds[2].b.model==='deepseek-flash' && ds[2].b.thinking.type==='disabled','la lecture des messages reste sur Flash, même quand Pro répond');
+ok(corpsPro.model==='deepseek-v4-pro' && corpsPro.max_tokens===2000 && corpsPro.effort==='low','Pro est demandé au relais ; le serveur règle le format DeepSeek');
+ok(Array.isArray(corpsPro.system) && /SOCLE COMMUN MAYND/.test(corpsPro.system.map(x=>x.text).join('\n')) && /Consigne pour cette réponse/.test(corpsPro.system.map(x=>x.text).join('\n')),'les blocs système sont transmis au relais sans être aplatis côté navigateur');
+await w.eval("callClaude(LECTURE_SYSTEM,[{role:'user',content:'{}'}],900,{model:modeleLecture(),operation:'analysis'})");
+ok(ds[2].b.model==='deepseek-flash' && ds[2].b.operation==='analysis','le modèle de lecture est transmis au relais comme analyse');
 w.openProfile(); await wait(10);
 const profDS=w.$('profile-body').innerHTML;
 ok(/setModel\('deepseek-flash'\)/.test(profDS) && /setModel\('deepseek-v4-pro'\)/.test(profDS) && /DeepSeek Flash/.test(profDS) && /DeepSeek Pro/.test(profDS) && !/deepseek-chat|deepseek-reasoner/.test(profDS),'profil : les deux modèles DeepSeek de la documentation, plus les anciens');

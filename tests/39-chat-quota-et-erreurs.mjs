@@ -12,6 +12,7 @@ function boot(){
 }
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 let w=boot(); await wait(90); w.enterApp(false); await wait(40);
+w.MAYND_SUPABASE_CLIENT={auth:{getSession:async()=>({data:{session:null},error:null})}};
 const last=()=>{ const m=[...w.document.querySelectorAll('#messages > *')]; return m.length?m[m.length-1].textContent:''; };
 async function say(t){ const i=w.$('chat-input'); i.value=t; w.toggleSend(); await w.send(); await wait(20); }
 
@@ -20,11 +21,12 @@ w.eval("state.tier='free'; state.freeDay=todayKey(); state.freeCount=0; state.ap
 await say('Bonjour');
 ok(w.eval('state.freeCount')===0,'sans clé : aucun message décompté');
 w.eval("state.apiKey='x'");
+w.MAYND_SUPABASE_CLIENT.auth.getSession=async()=>({data:{session:{access_token:'test-token'}},error:null});
 w.fetch=()=>Promise.reject(new w.TypeError('Failed to fetch'));
 await say('Encore');
 ok(w.eval('state.freeCount')===0,'réseau coupé : aucun message décompté');
 ok(/Pas de connexion/.test(last()) && !/Netlify|en local/.test(last()),'en ligne, un échec réseau affiche un simple message de connexion, sans jargon');
-w.fetch=()=>Promise.resolve({ok:true,status:200,json:()=>Promise.resolve({content:[{type:'text',text:'Je suis là.'}]})});
+w.fetch=()=>Promise.resolve({ok:true,status:200,json:()=>Promise.resolve({text:'Je suis là.'})});
 await say('Ok');
 ok(w.eval('state.freeCount')===1,'une vraie réponse décompte un message');
 

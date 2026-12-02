@@ -23,7 +23,7 @@ const LANGS = [
 ];
 const I18N = {
  fr:{
-  home:'Accueil', chat:'Chat', goals:'Parcours', profile:'Profil', language:'Langue',
+  home:'Accueil', chat:'Chat', goals:'Parcours', profile:'Mon compte', language:'Langue',
   suivi:'Ton suivi', moodNow:'Noter mon humeur', advanceNow:'Avancer maintenant',
   talkMia:'Parler à MIA', miaSub:'Ton co-pilote, là quand tu veux',
   yourAgents:'Tes accompagnants', seeAll:'Tout voir',
@@ -76,7 +76,7 @@ const I18N = {
  }
 };
 I18N.en={
-  home:'Home', chat:'Chat', goals:'Journey', profile:'Profile', language:'Language',
+  home:'Home', chat:'Chat', goals:'Journey', profile:'My account', language:'Language',
   suivi:'Your tracker', moodNow:'Log my mood', advanceNow:'Move forward now',
   talkMia:'Talk to MIA', miaSub:'Your co-pilot, here whenever you want',
   yourAgents:'Your companions', seeAll:'See all',
@@ -128,7 +128,7 @@ I18N.en={
   langChanged:'Language updated', empty:'…'
 };
 I18N.es={
-  home:'Inicio', chat:'Chat', goals:'Recorrido', profile:'Perfil', language:'Idioma',
+  home:'Inicio', chat:'Chat', goals:'Recorrido', profile:'Mi cuenta', language:'Idioma',
   suivi:'Tu seguimiento', moodNow:'Registrar mi ánimo', advanceNow:'Avanzar ahora',
   talkMia:'Hablar con MIA', miaSub:'Tu copiloto, aquí cuando quieras',
   yourAgents:'Tus acompañantes', seeAll:'Ver todo',
@@ -694,6 +694,7 @@ async function callDeepSeek(system,messages){
 }
 function errText(err){
   const L=state.lang;
+  if(err&&err.body&&typeof err.body.error==='string') return err.body.error;
   const provName=state.provider==='deepseek'?'DeepSeek':'Anthropic';
   const M={
     host:{fr:"L'appel direct est bloqué quand le fichier est ouvert en local. Héberge la page (par exemple Netlify Drop) pour parler aux accompagnants.",en:"Direct calls are blocked when the file is opened locally. Host the page (e.g. Netlify Drop) to talk to the companions.",es:"Las llamadas directas se bloquean al abrir el archivo en local. Aloja la página (p. ej. Netlify Drop) para hablar con los acompañantes."},
@@ -828,8 +829,12 @@ function renderProfile(){
   const tier=state.tier==='free'?'Freemium':'MAYND';
   const av=state.name?state.name[0].toUpperCase():'N';
   const lang=LANGS.find(l=>l.code===state.lang)||LANGS[0];
-  const hasKey=!!state.apiKey;
   let h='<div class="prof-id"><div class="prof-ava">'+av+'</div><div><div class="nm">'+(state.name||t('you'))+'</div><div class="tag">'+tier+'</div></div></div>';
+  if(state.account&&state.account.id){
+    h+='<div class="block-title">Compte</div><div class="block" style="padding:14px 16px">'
+      +'<div style="font-size:13px;font-weight:600;margin-bottom:10px">'+escapeHtml(state.account.email||'Session d’essai')+'</div>'
+      +'<button class="btn ghost full" onclick="obLogoutMaynd()">Se déconnecter et effacer les données locales</button></div>';
+  }
   h+='<div class="block-title">'+t('you')+'</div><div class="block" style="padding:14px 16px"><input class="inp" id="prof-name" placeholder="'+t('yourFirstName')+'" value="'+escapeHtml(state.name||'')+'" oninput="setName(this.value)"></div>';
   const isDs=state.provider==='deepseek';
   h+='<div class="block-title">'+t('connection')+'</div><div class="block" style="padding:14px 16px">'
@@ -837,12 +842,7 @@ function renderProfile(){
     +'<div style="display:flex;gap:9px;margin-bottom:14px">'
     +'<button class="btn sm'+(isDs?' ghost':'')+'" onclick="setProvider(\'anthropic\')" style="flex:1">Claude</button>'
     +'<button class="btn sm'+(isDs?'':' ghost')+'" onclick="setProvider(\'deepseek\')" style="flex:1">DeepSeek</button></div>'
-    +'<div style="font-size:13px;font-weight:600;margin-bottom:2px">'+(isDs?'Clé API DeepSeek':t('apiKey'))+'</div>'
-    +'<div style="font-size:12px;color:var(--mist);line-height:1.4;margin-bottom:8px">'+(isDs?'Elle reste sur cet appareil et sert à parler aux accompagnants.':t('apiKeyDesc'))+'</div>'
-    +'<div class="key-wrap"><input class="inp" id="key-input" type="password" placeholder="'+(isDs?'sk-...':'sk-ant-...')+'" value="'+escapeHtml(state.apiKey||'')+'"><button class="toggle" onclick="toggleKey()" id="key-toggle">'+(state.lang==='en'?'Show':state.lang==='es'?'Ver':'Voir')+'</button></div>'
-    +'<div class="key-status '+(hasKey?'ok':'')+'" id="key-status"><span class="d"></span><span id="key-status-tx">'+(hasKey?t('keySaved'):t('noKey'))+'</span></div>'
-    +'<div style="display:flex;gap:9px"><button class="btn sm" onclick="saveKey()">'+t('save')+'</button><button class="btn ghost sm" onclick="testKey()">'+t('test')+'</button></div>'
-    +'<div class="note-priv"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg><span>'+t('privNote')+'</span></div></div>';
+    +'<div style="font-size:12px;color:var(--mist);line-height:1.4">Les échanges passent par le serveur MAYND. Aucune clé de fournisseur n’est enregistrée sur cet appareil.</div></div>';
   h+='<div class="block-title">'+t('intelligence')+'</div><div class="block">'
     +(isDs?(
       '<button class="modelopt'+(state.model==='deepseek-chat'?' on':'')+'" onclick="setModel(\'deepseek-chat\')"><span class="radio"></span><span><span class="mt">DeepSeek Chat</span><span class="md">Rapide et fluide, pour le quotidien.</span></span></button>'
@@ -1456,6 +1456,3 @@ function qzRenderCrisis(){
   $('quiz-inner').innerHTML=h; $('quiz').scrollTop=0;
 }
 function qzCrisisClose(){ state.crisisFlagged=true; state.questionnaireDone=true; persist(); qzClose(); checkMoodOnOpen(); }
-
-
-
